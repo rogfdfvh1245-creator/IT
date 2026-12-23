@@ -1,1 +1,235 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PC Building Simulator</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&family=Rajdhani:wght@500;600;700&display=swap');
+    :root { --bg:#090b12; --panel:#111521; --panel2:#171d2b; --line:#293247; --muted:#8791a6; --text:#edf2ff; --accent:#9b5cff; --cyan:#35d8ff; }
+    * { box-sizing:border-box }
+    body { margin:0; color:var(--text); background:var(--bg); font-family:Kanit, sans-serif; overflow:hidden; }
+    button { font:inherit; cursor:pointer; color:inherit; }
+    .app { height:100vh; min-height:600px; display:grid; grid-template-rows:64px 1fr 76px; background:radial-gradient(ellipse at 50% 45%,#1a1d36 0%,#0b0e18 48%,#080a10 100%); }
+    header { display:flex; align-items:center; justify-content:space-between; padding:0 24px; border-bottom:1px solid #262c3e; background:#0c101aeb; z-index:3; }
+    .brand { display:flex; align-items:center; gap:12px; font:700 22px Rajdhani,sans-serif; letter-spacing:1.5px; }
+    .brand-mark { width:34px;height:34px;display:grid;place-items:center;border:1px solid #9b5cff;border-radius:9px;color:#c7a6ff;box-shadow:0 0 18px #9b5cff55; }
+    .brand span:last-child { color:#aeb8cc; font-size:12px; font-family:Kanit,sans-serif; font-weight:300; letter-spacing:0; display:block; margin-top:-5px; }
+    .header-right { display:flex; gap:18px; align-items:center; color:#aab4c8; font-size:13px; }
+    .money { color:#8df0c2; font:600 18px Rajdhani,sans-serif; }
+    .workspace { min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 310px; }
+    .stage { position:relative; min-width:0; overflow:hidden; }
+    #viewer { position:absolute; inset:0; }
+    .stage-title { position:absolute; top:22px; left:25px; pointer-events:none; }
+    .eyebrow { color:#a978ff; font:700 12px Rajdhani,sans-serif; letter-spacing:2px; }
+    h1 { margin:3px 0 0; font-size:25px; font-weight:500; }
+    .stage-help { position:absolute; left:25px; bottom:20px; color:#8490a7; font-size:12px; pointer-events:none; }
+    .viewer-tools { position:absolute; right:22px; top:20px; display:flex; gap:8px; }
+    .tool { border:1px solid #39435b; background:#111725d9; padding:8px 11px; border-radius:8px; font-size:12px; }
+    .tool:hover { border-color:var(--accent); background:#201a35; }
+    aside { border-left:1px solid #2a3043; background:linear-gradient(180deg,#141927f5,#0e131f); display:flex; flex-direction:column; min-height:0; z-index:2; }
+    .side-head { padding:20px 18px 14px; border-bottom:1px solid #283047; }
+    .side-head small { color:#8792a8; font-size:11px; letter-spacing:1.4px; }
+    .side-head h2 { margin:3px 0 0; font-size:19px; font-weight:500; }
+    .total { margin-top:12px; display:flex; justify-content:space-between; align-items:center; color:#aeb9ce; font-size:12px; }
+    .total strong { color:#8df0c2; font:700 21px Rajdhani,sans-serif; }
+    .parts { padding:8px 10px 16px; overflow:auto; }
+    .category { padding:10px 8px 5px; color:#a978ff; font-size:11px; letter-spacing:1px; }
+    .part { display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:10px 9px; margin:3px 0; border:1px solid transparent; border-radius:9px; background:transparent; }
+    .part:hover { background:#1b2233; border-color:#303a54; }
+    .part.active { background:#211a35; border-color:#8050c6; }
+    .part-icon { width:35px;height:35px; flex:none; display:grid;place-items:center; border-radius:8px; background:#20283a; color:#c6a1ff; font-size:17px; }
+    .part-info { flex:1; min-width:0; }
+    .part-name { display:block; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .part-type { display:block; color:#78859c; font-size:10px; }
+    .part-price { font:600 14px Rajdhani,sans-serif; color:#dbe4f5; }
+    .part-status { color:#8df0c2; font-size:10px; }
+    .bottom { display:flex; align-items:center; justify-content:center; gap:10px; border-top:1px solid #2a3043; background:#0d111b; z-index:3; }
+    .action { min-width:112px; height:48px; display:flex; align-items:center; justify-content:center; gap:9px; border:1px solid #303a50; border-radius:9px; background:#171e2d; transition:.15s; }
+    .action:hover { border-color:#a978ff; transform:translateY(-1px); }
+    .action.primary { background:linear-gradient(135deg,#7442ba,#512d89); border-color:#a978ff; }
+    .action.power { min-width:90px; }
+    .action .ico { font-size:20px; }
+    .action span:last-child { font-size:12px; }
+    .toast { position:absolute; left:50%; top:78px; transform:translateX(-50%); padding:9px 16px; border:1px solid #59417f; border-radius:8px; background:#171328ed; color:#e9ddff; font-size:12px; opacity:0; pointer-events:none; transition:.2s; z-index:4; }
+    .toast.show { opacity:1; }
+    .hint-pill { position:absolute; bottom:20px; right:22px; padding:7px 10px; border-radius:7px; background:#111725c9; border:1px solid #303a50; color:#9ba7bd; font-size:11px; }
+    @media(max-width:800px) {
+      body { overflow:auto; }
+      .app { height:auto; min-height:100vh; grid-template-rows:58px 1fr auto; }
+      .workspace { grid-template-columns:1fr; grid-template-rows: minmax(430px,58vh) auto; }
+      aside { border-left:0;border-top:1px solid #2a3043; max-height:390px; }
+      .parts { display:grid; grid-template-columns:1fr 1fr; }
+      .category { grid-column:1/-1; }
+      .bottom { position:sticky;bottom:0; padding:10px 5px; flex-wrap:wrap; }
+      .action { min-width:85px; height:43px; }
+      .header-right .status { display:none; }
+      .brand { font-size:18px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><div class="brand-mark">⌘</div><div>PC BUILDER<span>SIMULATOR / WORKSHOP</span></div></div>
+    <div class="header-right"><span class="status">สถานะระบบ : <b style="color:#8df0c2">พร้อมประกอบ</b></span><span>งบประมาณ</span><strong class="money">$4,423</strong></div>
+  </header>
+  <main class="workspace">
+    <section class="stage">
+      <div id="viewer"></div>
+      <div class="stage-title"><div class="eyebrow">BUILD YOUR DREAM PC</div><h1>พื้นที่ประกอบคอมพิวเตอร์</h1></div>
+      <div class="viewer-tools"><button class="tool" id="resetView">⟳ รีเซ็ตมุมมอง</button><button class="tool" id="toggleGrid">▦ ตาราง</button></div>
+      <div class="stage-help">คลิกซ้ายค้างเพื่อหมุน · เลื่อนล้อเมาส์เพื่อซูม · คลิกขวาค้างเพื่อเลื่อน</div>
+      <div class="hint-pill">3D VIEWPORT · REALTIME</div>
+      <div class="toast" id="toast"></div>
+    </section>
+    <aside>
+      <div class="side-head"><small>COMPONENT INVENTORY</small><h2>รายการอุปกรณ์</h2><div class="total"><span>ราคารวมอุปกรณ์ที่ติดตั้ง</span><strong id="total">$1,340</strong></div></div>
+      <div class="parts" id="partsList"></div>
+    </aside>
+  </main>
+  <nav class="bottom">
+    <button class="action primary" id="install"><span class="ico">⇥</span><span>ติดตั้ง</span></button>
+    <button class="action" id="remove"><span class="ico">⇤</span><span>ถอดออก</span></button>
+    <button class="action" id="cable"><span class="ico">⌁</span><span>จัดสาย</span></button>
+    <button class="action" id="screw"><span class="ico">🔧</span><span>เครื่องมือ</span></button>
+    <button class="action power" id="power"><span class="ico">⏻</span><span>เปิดเครื่อง</span></button>
+  </nav>
+</div>
 
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+
+const mount = document.querySelector('#viewer');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#111426');
+scene.fog = new THREE.Fog('#111426', 12, 25);
+const camera = new THREE.PerspectiveCamera(42, mount.clientWidth / mount.clientHeight, .1, 100);
+camera.position.set(7.8, 5.1, 8.8);
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(mount.clientWidth, mount.clientHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+mount.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xb9c9ff, 0x242033, 2.0));
+const key = new THREE.DirectionalLight(0xffffff, 3.0); key.position.set(5,9,7); key.castShadow=true; scene.add(key);
+const purple = new THREE.PointLight(0xa34dff, 45, 10); purple.position.set(-3,3,1); scene.add(purple);
+const cyan = new THREE.PointLight(0x2acbff, 25, 9); cyan.position.set(4,2,-3); scene.add(cyan);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.target.set(0,1.55,0); controls.minDistance=4.2; controls.maxDistance=15; controls.maxPolarAngle=Math.PI*.49;
+
+const mat = (color, metalness=0, roughness=.5, transparent=false, opacity=1) => new THREE.MeshStandardMaterial({color,metalness,roughness,transparent,opacity});
+const black=mat('#10131b',.65,.3), dark=mat('#202633',.55,.4), metal=mat('#788397',.8,.25), board=mat('#172b2a',.25,.65), glass=mat('#26344b',.2,.15,true,.19);
+function cube(parent, name, size, pos, material, visible=true) {
+  const m=new THREE.Mesh(new THREE.BoxGeometry(...size),material); m.name=name; m.position.set(...pos); m.castShadow=true; m.receiveShadow=true; m.visible=visible; parent.add(m); return m;
+}
+const floor=cube(scene,'floor',[200,.1,200],[0,-.12,0],mat('#171b2b'));
+const grid=new THREE.GridHelper(20,40,0x4b3c70,0x29304a); grid.position.y=-.055; scene.add(grid);
+
+const pc=new THREE.Group(); scene.add(pc);
+const caseGroup=new THREE.Group(); pc.add(caseGroup);
+// Case frame and panels: front is +Z, open/glass side is +X
+cube(caseGroup,'case base',[3.25,.18,2.15],[0,.12,0],black);
+cube(caseGroup,'case roof',[3.25,.16,2.15],[0,3.55,0],black);
+cube(caseGroup,'case left',[.16,3.5,2.15],[-1.55,1.85,0],black);
+cube(caseGroup,'case rear',[3.25,3.5,.16],[0,1.85,-1.0],black);
+cube(caseGroup,'case front',[3.25,3.5,.16],[0,1.85,1.0],black);
+// front mesh panel
+cube(caseGroup,'front mesh',[2.65,2.95,.035],[0,1.85,1.095],mat('#252b3b',.2,.8));
+// glass side panel
+const side=cube(caseGroup,'tempered glass',[.035,3.15,1.86],[1.57,1.85,0],glass);
+const frameMat=mat('#41495c',.65,.3);
+cube(caseGroup,'glass trim top',[.07,.07,1.95],[1.59,3.45,0],frameMat);
+cube(caseGroup,'glass trim bottom',[.07,.07,1.95],[1.59,.25,0],frameMat);
+cube(caseGroup,'glass trim front',[.07,3.2,.07],[1.59,1.85,.94],frameMat);
+cube(caseGroup,'glass trim rear',[.07,3.2,.07],[1.59,1.85,-.94],frameMat);
+
+// Interior mounting board
+const motherboard=cube(caseGroup,'motherboard',[.09,2.75,1.62],[1.34,1.88,-.02],board);
+cube(caseGroup,'motherboard heatsink',[.08,.55,.38],[1.27,2.7,.5],metal);
+cube(caseGroup,'motherboard IO',[.13,.7,.22],[1.24,2.95,-.73],dark);
+const cpu=cube(caseGroup,'CPU',[.16,.28,.32],[1.22,2.6,.03],mat('#b3c1d4',.8,.2));
+const cpuTop=cube(caseGroup,'CPU lid',[.03,.2,.24],[1.12,2.6,.03],mat('#d5dbe5',.8,.2));
+const ramGroup=new THREE.Group(); caseGroup.add(ramGroup);
+for(let i=0;i<2;i++){ cube(ramGroup,'RAM',[.12,1.25,.16],[1.17,2.55,-.28+i*.25],mat(i?'#b64aff':'#30d9ff',.5,.25)); }
+const gpuGroup=new THREE.Group(); caseGroup.add(gpuGroup);
+cube(gpuGroup,'GPU body',[.42,.36,1.28],[.98,1.35,.05],black);
+cube(gpuGroup,'GPU edge',[.08,.1,1.25],[.75,1.35,.05],metal);
+for(let i=0;i<2;i++){
+  const fan=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.045,32),mat('#111827',.4,.3)); fan.rotation.z=Math.PI/2; fan.position.set(.74,1.35,-.34+i*.75); gpuGroup.add(fan);
+  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,.05,20),mat('#a45aff',.4,.25)); hub.rotation.z=Math.PI/2; hub.position.copy(fan.position); gpuGroup.add(hub);
+}
+const coolerGroup=new THREE.Group(); caseGroup.add(coolerGroup);
+cube(coolerGroup,'AIO radiator',[.22,1.05,.75],[1.05,2.95,-.72],dark);
+for(let i=0;i<2;i++){
+  const f=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,.08,32),mat('#242b3b',.5,.3)); f.rotation.z=Math.PI/2; f.position.set(.89,3.25,-.45+i*.48); coolerGroup.add(f);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.25,.025,8,32),mat('#bd62ff',.4,.2)); ring.rotation.y=Math.PI/2; ring.position.set(.83,3.25,-.45+i*.48); coolerGroup.add(ring);
+}
+const fanGroup=new THREE.Group(); caseGroup.add(fanGroup);
+function addFan(z,y){
+ const f=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.09,32),mat('#171d2b',.5,.3)); f.rotation.z=Math.PI/2; f.position.set(-1.38,y,z); fanGroup.add(f);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.33,.025,8,40),mat('#c05aff',.5,.2)); ring.rotation.y=Math.PI/2; ring.position.set(-1.45,y,z); fanGroup.add(ring);
+ const hub=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.1,20),mat('#4adfff',.5,.2)); hub.rotation.z=Math.PI/2; hub.position.set(-1.46,y,z); fanGroup.add(hub);
+}
+addFan(.55,2.7); addFan(.55,1.7);
+const psu=cube(caseGroup,'PSU',[1.15,.72,1.1],[-.75,.65,-.35],dark);
+cube(caseGroup,'PSU label',[.04,.35,.65],[-.15,.65,-.35],metal);
+const cableGroup=new THREE.Group(); caseGroup.add(cableGroup);
+function tube(points,color=0x9b5cff,r=.025){
+ const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+ const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,32,r,8,false),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.35})); cableGroup.add(mesh);
+}
+tube([[1.1,2.6,.2],[.7,2.5,.6],[.7,1.5,.7],[1.1,1.2,.65]],0x9b5cff);
+tube([[1.1,2.9,-.5],[.8,3.2,-.5],[.4,3.2,-.5]],0x2acbff);
+
+const components = [
+ {id:'case',category:'CASE / เคส',name:'NZXT S340 (Black + Red)',type:'Mid Tower Case',price:60,icon:'▣',group:caseGroup},
+ {id:'board',category:'MOTHERBOARD',name:'ASUS ROG Maximus X Code',type:'Intel Z370 · ATX',price:280,icon:'▤',group:motherboard},
+ {id:'cpu',category:'PROCESSOR',name:'Intel Core i7-9700K',type:'Coffee Lake · 8 Core',price:420,icon:'▦',group:cpu},
+ {id:'gpu',category:'GRAPHICS CARD',name:'EVGA SuperNOVA 1000 T2',type:'Power / GPU assembly',price:310,icon:'▧',group:gpuGroup},
+ {id:'ram',category:'MEMORY',name:'G.SKILL Trident Z (Black)',type:'16 GB · 4000 MHz',price:135,icon:'▥',group:ramGroup},
+ {id:'cooler',category:'COOLING',name:'ROG AIO Liquid Cooler',type:'240 mm · RGB',price:95,icon:'◉',group:coolerGroup},
+ {id:'fans',category:'COOLING',name:'RGB Case Fans (Dual)',type:'120 mm · RGB',price:40,icon:'◎',group:fanGroup},
+ {id:'psu',category:'POWER SUPPLY',name:'ROG 750W Gold',type:'80+ Gold · Modular',price:110,icon:'▰',group:psu}
+];
+const installed = new Set(components.map(c=>c.id));
+let selected='cpu', powered=false, cablesVisible=true, toolsMode=false;
+const list=document.querySelector('#partsList');
+const money=n=>'$'+n.toLocaleString('en-US');
+function renderList(){
+ list.innerHTML=''; let last='';
+ components.forEach(c=>{
+  if(c.category!==last){const h=document.createElement('div');h.className='category';h.textContent=c.category;list.append(h);last=c.category;}
+  const b=document.createElement('button'); b.className='part'+(selected===c.id?' active':'');
+  b.innerHTML=`<span class="part-icon">${c.icon}</span><span class="part-info"><span class="part-name">${c.name}</span><span class="part-type">${c.type}</span><span class="part-status">${installed.has(c.id)?'● ติดตั้งแล้ว':'○ ยังไม่ได้ติดตั้ง'}</span></span><span class="part-price">${money(c.price)}</span>`;
+  b.onclick=()=>{selected=c.id;renderList();};
+  list.append(b);
+ });
+ document.querySelector('#total').textContent=money(components.filter(c=>installed.has(c.id)).reduce((s,c)=>s+c.price,0));
+}
+function notify(msg){const t=document.querySelector('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(notify.timer);notify.timer=setTimeout(()=>t.classList.remove('show'),1900);}
+function install(){const c=components.find(x=>x.id===selected);if(installed.has(c.id)){notify('อุปกรณ์ชิ้นนี้ติดตั้งอยู่แล้ว');return;}installed.add(c.id);c.group.visible=true;renderList();notify('ติดตั้ง '+c.name+' แล้ว');}
+function remove(){const c=components.find(x=>x.id===selected);if(!installed.has(c.id)){notify('อุปกรณ์ชิ้นนี้ถูกถอดออกแล้ว');return;}if(c.id==='case'){notify('ไม่สามารถถอดเคสออกได้');return;}installed.delete(c.id);c.group.visible=false;renderList();notify('ถอด '+c.name+' แล้ว');}
+document.querySelector('#install').onclick=install;
+document.querySelector('#remove').onclick=remove;
+document.querySelector('#cable').onclick=()=>{cablesVisible=!cablesVisible;cableGroup.visible=cablesVisible;notify(cablesVisible?'แสดงสายไฟแล้ว':'ซ่อนสายไฟแล้ว');};
+document.querySelector('#screw').onclick=()=>{toolsMode=!toolsMode;notify(toolsMode?'โหมดเครื่องมือ: เลือกชิ้นส่วนที่ต้องการ':'ออกจากโหมดเครื่องมือ');};
+document.querySelector('#power').onclick=()=>{powered=!powered;document.querySelector('#power').innerHTML=`<span class="ico">⏻</span><span>${powered?'ปิดเครื่อง':'เปิดเครื่อง'}</span>`;purple.intensity=powered?95:45;cyan.intensity=powered?65:25;notify(powered?'กำลังเปิดเครื่อง...':'ปิดเครื่องแล้ว');};
+document.querySelector('#resetView').onclick=()=>{camera.position.set(7.8,5.1,8.8);controls.target.set(0,1.55,0);controls.update();};
+let gridOn=true;document.querySelector('#toggleGrid').onclick=()=>{gridOn=!gridOn;grid.visible=gridOn;};
+renderList();
+
+function resize(){const w=mount.clientWidth,h=mount.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);}
+new ResizeObserver(resize).observe(mount);
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}
+animate();
+</script>
+</body>
+</html>
