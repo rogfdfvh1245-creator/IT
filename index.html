@@ -54,6 +54,12 @@
     .toast { position:absolute; left:50%; top:78px; transform:translateX(-50%); padding:9px 16px; border:1px solid #59417f; border-radius:8px; background:#171328ed; color:#e9ddff; font-size:12px; opacity:0; pointer-events:none; transition:.2s; z-index:4; }
     .toast.show { opacity:1; }
     .hint-pill { position:absolute; bottom:20px; right:22px; padding:7px 10px; border-radius:7px; background:#111725c9; border:1px solid #303a50; color:#9ba7bd; font-size:11px; }
+    .view-gizmo { position:absolute; right:22px; top:72px; display:flex; gap:5px; padding:5px; border:1px solid #343d54; border-radius:9px; background:#101522d9; }
+    .gizmo-btn { border:1px solid transparent; border-radius:6px; padding:6px 10px; color:#aebbd1; background:#1a2232; font-size:11px; }
+    .gizmo-btn:hover { color:#fff; border-color:#a978ff; background:#29203e; }
+    .tool.active { border-color:#a978ff; color:#d8c1ff; background:#251b3b; }
+    #viewer canvas { display:block; width:100%; height:100%; cursor:grab; touch-action:none; }
+    #viewer canvas:active { cursor:grabbing; }
     @media(max-width:800px) {
       body { overflow:auto; }
       .app { height:auto; min-height:100vh; grid-template-rows:58px 1fr auto; }
@@ -78,8 +84,16 @@
     <section class="stage">
       <div id="viewer"></div>
       <div class="stage-title"><div class="eyebrow">BUILD YOUR DREAM PC</div><h1>พื้นที่ประกอบคอมพิวเตอร์</h1></div>
-      <div class="viewer-tools"><button class="tool" id="resetView">⟳ รีเซ็ตมุมมอง</button><button class="tool" id="toggleGrid">▦ ตาราง</button></div>
-      <div class="stage-help">คลิกซ้ายค้างเพื่อหมุน · เลื่อนล้อเมาส์เพื่อซูม · คลิกขวาค้างเพื่อเลื่อน</div>
+      <div class="viewer-tools">
+        <button class="tool" id="resetView">⟳ รีเซ็ตมุมมอง</button>
+        <button class="tool" id="toggleGrid">▦ ตาราง</button>
+      </div>
+      <div class="view-gizmo">
+        <button class="gizmo-btn" data-view="front">หน้า</button>
+        <button class="gizmo-btn" data-view="side">ข้าง</button>
+        <button class="gizmo-btn" data-view="top">บน</button>
+      </div>
+      <div class="stage-help">ลากเมาส์ซ้ายเพื่อหมุน 360° · ล้อเมาส์เพื่อซูม · ลากเมาส์ขวาเพื่อเลื่อนตำแหน่ง</div>
       <div class="hint-pill">3D VIEWPORT · REALTIME</div>
       <div class="toast" id="toast"></div>
     </section>
@@ -97,9 +111,17 @@
   </nav>
 </div>
 
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const mount = document.querySelector('#viewer');
 const scene = new THREE.Scene();
@@ -123,15 +145,46 @@ const purple = new THREE.PointLight(0xa34dff, 45, 10); purple.position.set(-3,3,
 const cyan = new THREE.PointLight(0x2acbff, 25, 9); cyan.position.set(4,2,-3); scene.add(cyan);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true; controls.target.set(0,1.55,0); controls.minDistance=4.2; controls.maxDistance=15; controls.maxPolarAngle=Math.PI*.49;
+controls.enableDamping = true;
+controls.dampingFactor = .075;
+controls.target.set(0,1.55,0);
+controls.minDistance=3.6;
+controls.maxDistance=18;
+controls.maxPolarAngle=Math.PI*.495;
+controls.screenSpacePanning = true;
+controls.rotateSpeed = .8;
+controls.zoomSpeed = 1.0;
+controls.panSpeed = .8;
+controls.mouseButtons = {
+  LEFT: THREE.MOUSE.ROTATE,
+  MIDDLE: THREE.MOUSE.DOLLY,
+  RIGHT: THREE.MOUSE.PAN
+};
+controls.touches = {
+  ONE: THREE.TOUCH.ROTATE,
+  TWO: THREE.TOUCH.DOLLY_PAN
+};
 
 const mat = (color, metalness=0, roughness=.5, transparent=false, opacity=1) => new THREE.MeshStandardMaterial({color,metalness,roughness,transparent,opacity});
 const black=mat('#10131b',.65,.3), dark=mat('#202633',.55,.4), metal=mat('#788397',.8,.25), board=mat('#172b2a',.25,.65), glass=mat('#26344b',.2,.15,true,.19);
 function cube(parent, name, size, pos, material, visible=true) {
   const m=new THREE.Mesh(new THREE.BoxGeometry(...size),material); m.name=name; m.position.set(...pos); m.castShadow=true; m.receiveShadow=true; m.visible=visible; parent.add(m); return m;
 }
-const floor=cube(scene,'floor',[200,.1,200],[0,-.12,0],mat('#171b2b'));
-const grid=new THREE.GridHelper(20,40,0x4b3c70,0x29304a); grid.position.y=-.055; scene.add(grid);
+// Blender-like viewport floor: a dark ground plane, fine grid, major grid and colored world axes.
+const floor=cube(scene,'floor',[200,.1,200],[0,-.12,0],mat('#151a27',0,.95));
+const gridMinor=new THREE.GridHelper(40,80,0x4b5570,0x30394e);
+gridMinor.position.y=-.057;
+gridMinor.material.transparent=true;
+gridMinor.material.opacity=.72;
+scene.add(gridMinor);
+const gridMajor=new THREE.GridHelper(40,20,0x727d9a,0x414b63);
+gridMajor.position.y=-.055;
+gridMajor.material.transparent=true;
+gridMajor.material.opacity=.42;
+scene.add(gridMajor);
+const axes=new THREE.AxesHelper(5);
+axes.position.set(0,-.045,0);
+scene.add(axes);
 
 const pc=new THREE.Group(); scene.add(pc);
 const caseGroup=new THREE.Group(); pc.add(caseGroup);
@@ -223,7 +276,37 @@ document.querySelector('#cable').onclick=()=>{cablesVisible=!cablesVisible;cable
 document.querySelector('#screw').onclick=()=>{toolsMode=!toolsMode;notify(toolsMode?'โหมดเครื่องมือ: เลือกชิ้นส่วนที่ต้องการ':'ออกจากโหมดเครื่องมือ');};
 document.querySelector('#power').onclick=()=>{powered=!powered;document.querySelector('#power').innerHTML=`<span class="ico">⏻</span><span>${powered?'ปิดเครื่อง':'เปิดเครื่อง'}</span>`;purple.intensity=powered?95:45;cyan.intensity=powered?65:25;notify(powered?'กำลังเปิดเครื่อง...':'ปิดเครื่องแล้ว');};
 document.querySelector('#resetView').onclick=()=>{camera.position.set(7.8,5.1,8.8);controls.target.set(0,1.55,0);controls.update();};
-let gridOn=true;document.querySelector('#toggleGrid').onclick=()=>{gridOn=!gridOn;grid.visible=gridOn;};
+let gridOn=true;
+document.querySelector('#toggleGrid').onclick=()=>{
+  gridOn=!gridOn;
+  gridMinor.visible=gridOn;
+  gridMajor.visible=gridOn;
+  axes.visible=gridOn;
+  document.querySelector('#toggleGrid').classList.toggle('active',gridOn);
+};
+const viewPresets = {
+  front: new THREE.Vector3(0, 2.2, 10),
+  side: new THREE.Vector3(10, 2.2, 0),
+  top: new THREE.Vector3(0, 11, .01)
+};
+document.querySelectorAll('.gizmo-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const target = new THREE.Vector3(0,1.55,0);
+    const destination = viewPresets[btn.dataset.view].clone().add(target);
+    const start = camera.position.clone();
+    const began = performance.now();
+    const duration = 450;
+    function moveCamera(now){
+      const t=Math.min(1,(now-began)/duration);
+      const eased=1-Math.pow(1-t,3);
+      camera.position.lerpVectors(start,destination,eased);
+      controls.target.copy(target);
+      controls.update();
+      if(t<1) requestAnimationFrame(moveCamera);
+    }
+    requestAnimationFrame(moveCamera);
+  });
+});
 renderList();
 
 function resize(){const w=mount.clientWidth,h=mount.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);}
